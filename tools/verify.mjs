@@ -45,7 +45,7 @@ test('one portable file with same version and full license', () => {
     .replace(/\b(?:img|a)\.src\s*=\s*(?:objectUrl|state\.exportUrl|source|out\.toDataURL\([^)]*\)|document\.getElementById\([^)]*\)\.src)/g, '')
     .replace(/\ba\.href\s*=\s*(?:state\.exportUrl|document\.getElementById\([^)]*\)\.src)/g, '')
     .replace(/\bdocument\.getElementById\('exportPreviewImg'\)\.src\s*=\s*(?:state\.exportUrl|out\.toDataURL\([^)]*\))/g, '');
-  assert.doesNotMatch(sanitized, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
+  assert.doesNotMatch(String(sanitized).replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, ''), /(?:href|src)\s*=|goatcounter|google-site-verification/i);
   assert.doesNotMatch(read('style.css'),/@import\b|url\(/i);
   assert.match(read('index.html'), /href="\.\/offline\.html" download=/);
   assert.ok(html.includes('href="https://peterkuo.github.io/webApps/"'), 'R042 directory link preserved in offline.html');

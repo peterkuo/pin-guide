@@ -87,7 +87,7 @@ function applyLanguage(code, persist = false) {
   document.title = t().appName;
   const ver = document.getElementById('version');
   if (ver && typeof RELEASE === 'string') {
-    ver.textContent = `${RELEASE} · Beta by TaiOne`;
+    ver.textContent = `${RELEASE} by TaiOne`;
   }
   const activeVer = document.getElementById('activeVersion');
   if (activeVer && typeof RELEASE === 'string') activeVer.textContent = RELEASE;

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#2f5c4a">
+  <meta name="description" content="PinGuide — Drop numbered pins on one overview photo with a 3x touch-offset loupe, auto wire color detection, PNG master-detail cards, and reverse reassembly checklist. 100% local, zero upload.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PinGuide">
+  <meta property="og:description" content="Drop numbered pins on one overview photo to export sharp 3x macro instruction cards and reverse reassembly checklists. 100% local, zero upload.">
+  <title>PinGuide</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./color-detect.js"></script>
+  <script defer src="./storage.js"></script>
+  <script defer src="./card-engine.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <div id="crashBar" class="crash-bar" role="alert" hidden>
+    <span data-text="crashHint">Something went wrong. Your local data is kept.</span>
+    <button id="crashReload" type="button" data-text="reloadBtn">Reload</button>
+  </div>
+
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle" data-text="appName">PinGuide</strong>
+        <small id="version" class="version-line" dir="ltr">v001 · Beta by TaiOne</small>
+      </div>
+      <div class="topbar-actions">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" class="icon-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <nav class="mode-tabs" role="tablist" aria-label="Workspace mode">
+      <button id="tabMark" type="button" class="mode-tab active" role="tab" aria-selected="true" data-text="tabMark">Pin &amp; Mark</button>
+      <button id="tabReassemble" type="button" class="mode-tab" role="tab" aria-selected="false">
+        <span data-text="tabReassemble">Reassemble</span>
+        <span id="progressBadge" class="badge" dir="ltr">0/0</span>
+      </button>
+    </nav>
+
+    <section id="emptyState" class="empty-state" aria-label="Start workspace">
+      <div class="empty-card">
+        <div class="empty-glyph" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="56" height="56" fill="none">
+            <rect x="6" y="10" width="36" height="36" rx="7" stroke="currentColor" stroke-width="3"/>
+            <circle cx="22" cy="26" r="6" fill="#c84630"/>
+            <path d="M27 31 L36 39" stroke="#c84630" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="43" cy="43" r="14" fill="#fffdf8" stroke="currentColor" stroke-width="3"/>
+            <path d="M36 43h14M43 36v14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="43" cy="43" r="2.8" fill="#c84630"/>
+          </svg>
+        </div>
+        <h1 data-text="heroTitle">One overview photo, sharp macro pins.</h1>
+        <p data-text="heroDesc">Drop numbered pins with a 3× anti-thumb loupe to auto-detect wire colors, export a single PNG instruction card, or reverse-check reassembly offline.</p>
+        <div class="start-actions">
+          <button id="btnCamera" type="button" class="btn primary" data-text="openCamera">Live Camera</button>
+          <button id="btnCaptureFile" type="button" class="btn secondary" data-text="takePhoto">Photo / File</button>
+          <button id="btnLoadSample" type="button" class="btn ghost" data-text="loadSample">Try Sample Panel</button>
+        </div>
+        <p class="privacy-note" data-text="localOnlyNote">100% local processing · Zero upload · Drop an image anywhere</p>
+      </div>
+    </section>
+
+    <input id="fileInput" type="file" accept="image/*" hidden>
+    <input id="captureInput" type="file" accept="image/*" capture="environment" hidden>
+
+    <section id="workspaceMark" class="workspace" hidden>
+      <div class="canvas-pane">
+        <div class="stage-toolbar">
+          <div class="toolbar-left">
+            <button id="btnUndo" type="button" class="btn compact" disabled data-text="undo">Undo</button>
+            <button id="btnReplacePhoto" type="button" class="btn compact" data-text="replacePhoto">Change photo</button>
+            <button id="btnClearPins" type="button" class="btn compact subtle" data-text="clearPins">Clear pins</button>
+          </div>
+          <div class="toolbar-right">
+            <button id="btnExportCard" type="button" class="btn primary compact" data-text="exportCard">Export Card</button>
+          </div>
+        </div>
+        <div id="stageWrap" class="stage-wrap">
+          <canvas id="stageCanvas" aria-label="Overview photo canvas"></canvas>
+          <div id="loupe" class="loupe" hidden aria-hidden="true">
+            <canvas id="loupeCanvas" width="136" height="136"></canvas>
+            <div class="loupe-pill">
+              <span id="loupeSwatch" class="swatch-dot"></span>
+              <span id="loupeColor">Gray</span>
+              <span id="loupeCoord" dir="ltr">50%, 50%</span>
+            </div>
+          </div>
+          <div id="stageHint" class="stage-hint" data-text="tapToPin">Tap or hold &amp; drag to aim with 3× loupe</div>
+        </div>
+      </div>
+
+      <aside class="pins-pane" aria-label="Pin list">
+        <div class="pane-head">
+          <h2 data-text="pinsHeading">Pins</h2>
+          <span id="pinCountLabel" class="muted" dir="ltr">0</span>
+        </div>
+        <div id="pinsEmpty" class="pins-empty" data-text="noPinsHint">Tap the photo to drop your first numbered pin.</div>
+        <ul id="pinList" class="pin-list"></ul>
+      </aside>
+    </section>
+
+    <section id="workspaceReassemble" class="reassemble-pane" hidden>
+      <div class="reassemble-top">
+        <div class="reassemble-phase" role="group" aria-label="Checklist phase">
+          <button id="btnPhaseRemove" type="button" class="btn compact active" data-text="phaseRemove">1. Unplug (1 → N)</button>
+          <button id="btnPhaseRestore" type="button" class="btn compact" data-text="phaseRestore">2. Reinstall (N → 1)</button>
+        </div>
+        <div class="reassemble-actions">
+          <button id="btnResetChecklist" type="button" class="btn compact subtle" data-text="resetChecklist">Reset checks</button>
+          <button id="btnExportFromChecklist" type="button" class="btn primary compact" data-text="exportCard">Export Card</button>
+        </div>
+      </div>
+
+      <div class="progress-track" aria-live="polite">
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+        <span id="progressSummary" class="progress-text">0 / 0</span>
+      </div>
+
+      <div id="checklistEmpty" class="pins-empty" data-text="noPinsForChecklist">Add pins on the overview photo first to generate a reverse reassembly checklist.</div>
+      <ul id="checklistList" class="checklist-grid"></ul>
+    </section>
+  </main>
+
+  <dialog id="cameraDialog" class="modal wide-modal" aria-labelledby="cameraHeading">
+    <form method="dialog" class="modal-head">
+      <h2 id="cameraHeading" data-text="cameraTitle">Capture overview photo</h2>
+      <button id="cameraClose" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <p id="cameraStatus" class="modal-note" hidden></p>
+    <div class="camera-box">
+      <video id="cameraVideo" playsinline autoplay muted></video>
+    </div>
+    <div class="modal-actions">
+      <button id="btnFlipCamera" type="button" class="btn secondary" data-text="flipCamera">Switch lens</button>
+      <button id="btnShutter" type="button" class="btn primary" data-text="snapMaster">Capture</button>
+      <button id="btnCameraFallback" type="button" class="btn ghost" data-text="useFileFallback">Use Photo / File</button>
+    </div>
+  </dialog>
+
+  <dialog id="exportDialog" class="modal wide-modal" aria-labelledby="exportHeading">
+    <form method="dialog" class="modal-head">
+      <h2 id="exportHeading" data-text="exportTitle">Master-detail instruction card</h2>
+      <button id="exportClose" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <div class="export-controls">
+      <label class="field">
+        <span data-text="cardTitleLabel">Card title</span>
+        <input id="cardTitleInput" type="text" maxlength="40" autocomplete="off">
+      </label>
+      <div class="export-row">
+        <label class="field compact-field">
+          <span data-text="layoutLabel">Layout</span>
+          <select id="cardLayoutSelect">
+            <option value="standard" data-text="layoutStandard">Standard (1 → N)</option>
+            <option value="reverse" data-text="layoutReverse">Reverse Reinstall (N → 1)</option>
+          </select>
+        </label>
+        <label class="field compact-field">
+          <span data-text="zoomLabel">Zoom</span>
+          <select id="cardZoomSelect">
+            <option value="2">2×</option>
+            <option value="3" selected>3×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="card-preview-wrap">
+      <img id="exportPreviewImg" alt="Master-detail instruction card preview">
+    </div>
+    <div class="modal-actions">
+      <button id="btnDownloadCard" type="button" class="btn primary" data-text="downloadPng">Download PNG</button>
+      <button id="btnShareCard" type="button" class="btn secondary" data-text="shareCard">Share Card</button>
+      <button id="btnCopyCard" type="button" class="btn ghost" data-text="copyImage">Copy Image</button>
+    </div>
+  </dialog>
+
+  <dialog id="helpDialog" class="modal" aria-labelledby="guide">
+    <form method="dialog" class="modal-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" type="submit" class="icon-btn" aria-label="Close">×</button>
+    </form>
+    <section class="help-body">
+      <p data-text="guideIntro"></p>
+      <p data-text="guideStep1"></p>
+      <p data-text="guideStep2"></p>
+      <p data-text="guideStep3"></p>
+      <p data-text="guidePrivacy"></p>
+    </section>
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="pin-guide.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer class="help-footer">
+      <p data-text="author"></p>
+      <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      <a id="otherAppsLink" class="other-apps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore more apps by TaiOne ↗</a>
+    </footer>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

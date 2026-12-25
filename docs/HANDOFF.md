@@ -31,12 +31,17 @@ node tools/publish.mjs
 ## GitHub 儲存庫、分支、Pages 來源、正式網址
 - 儲存庫：`https://github.com/peterkuo/pin-guide`（public，`main` 根目錄部署 Pages）
 - 正式網址：`https://peterkuo.github.io/pin-guide/`
-- 發布狀態：本機 `main` 首次提交 `6bc3991` 已完成，並已登記本機 `catalog.local`；建庫時因 11 案併發撞到 GitHub 速率限制（`You have created too many repositories, too quickly`），待冷卻後重試推送與啟用 Pages。
+- 發布狀態：**已完成正式發布（`v001 · Beta`）**
+  - 首次產品提交：`8706d83`（Pages build：`status: "built"`、`https_enforced: true`）
+  - 公開清單 `webApps`：已登記為 `app85`（總數 `86`、`data-beta` 標記、18 語系名稱與摘要、雙語 showcase 頁、SVG 卡片、`sitemap.xml`、`offline.html`），`webApps v150`（`945403290b383bb263a2d0ebb388af1c36c2f177`），`verify.mjs` **36/36 PASS**。
+  - 本機 `catalog.local`：已登記 `pin-guide 圖釘母子雙鏡`。
+  - 備註：`.github/workflows/verify.yml` 因目前 `gh` OAuth token 未含 `workflow` scope 已從本機移除，待日後授權該 scope 可補回 CI。R044 `sitemap-sync` 回報 `pending`（`check-or-dispatch-failed`，本機對 `peterkuo.github.io` 連線逾時），不影響 `pin-guide` 與 `webApps` 推送上線，日後可於 `webApps` 重試補查。
+  - 註：`localStorage`／`IndexedDB` 已於首版完測；本機 4417 清單服務當下未啟動，開啟總覽時會自動顯示最新 `catalog.local` 登記。
 
 ## 已測項目與結果、實機待測項目
 - 自動化單元與規範驗證：`node --test tools/verify.mjs` **19/19 PASS**（含 18 語系、離線單檔、無重複 ID、無孤兒互動控件、RGB→HSL 線色辨識、SW 雙快取隔離、GoatCounter 隱私隔離、歷史隔離、預覽放行清單、目錄 18 語系名稱）。
 - 無頭瀏覽器（Edge Headless CDP）：`1280×800` 桌面與 `390×844` 手機無水平溢位、0 `console.error` / `pageerror` / 失敗請求、實測示範面板載入→3× 放大鏡→落釘 #4→切換逆序裝回勾選 (`1/4`)→輸出 1080px PNG 指令卡預覽→IndexedDB 重整還原→Help R042 連結→`offline.html` (`file://`)。
-- **實機待測**：iPhone Safari / 主畫面獨立視窗頂端清晰度、Android Chrome 後鏡頭 WebRTC 與 `<input capture="environment">` 高解析拍攝、LINE 原生 Web Share 傳送 PNG。
+- **實機待測**：iPhone Safari / 主畫面獨立視窗頂端清晰度、Android Chrome 後鏡頭 WebRTC 與 `<input capture="environment">` 高解析拍攝、LINE 原生 Web Share 傳送 PNG、正式站線上 HTTPS 首頁實際載入與 GoatCounter 後台入帳確認。
 
 ## 已知限制與下一步
 - 目前為 `v001 · Beta`；除 `en`、`zh-TW`、`zh-CN`、`ja` 外其餘 14 語系已填妥顯示名稱與 R042 連結，內文先以乾淨英文 fallback 維持零缺鍵，待轉正時精修在地化翻譯。

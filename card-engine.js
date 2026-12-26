@@ -407,7 +407,7 @@ const CardEngine = (() => {
     const cols = ordered.length <= 2 ? Math.max(1, ordered.length) : (ordered.length <= 4 ? 2 : 3);
     const tileW = cols === 1 ? INNER : Math.floor((INNER - GAP * (cols - 1)) / cols);
     const cropSize = cols === 1 ? 300 : tileW;
-    const captionH = cols === 1 ? 0 : 108;
+    const captionH = cols === 1 ? 0 : (cols === 3 ? 132 : 108);
     const tileH = cols === 1 ? 300 : cropSize + captionH;
     const rows = ordered.length ? Math.ceil(ordered.length / cols) : 0;
     const sectionGap = 30;
@@ -537,14 +537,14 @@ const CardEngine = (() => {
         const stepPrefix = layout === 'reverse' ? `#${idx + 1} · ` : '';
         const statusTag = p.restored ? `✓ ${t.statusRestored}` : (p.removed ? `↗ ${t.statusRemoved}` : '');
         ctx.fillStyle = '#5c665f';
-        ctx.font = '600 16px ui-monospace, Consolas, monospace';
-        const coord = `${stepPrefix}(${Math.round(p.x * 100)}%, ${Math.round(p.y * 100)}%)`;
-        ctx.fillText(statusTag ? `${coord}  ${statusTag}` : coord, capX, capY);
+        ctx.font = '600 16px system-ui, -apple-system, sans-serif';
+        const metaLabel = statusTag ? `${stepPrefix}#${p.num}  ${statusTag}` : `${stepPrefix}#${p.num}`;
+        ctx.fillText(metaLabel, capX, capY);
 
         ctx.fillStyle = '#262e29';
         ctx.font = cols === 1 ? '700 28px system-ui, sans-serif' : '700 20px system-ui, sans-serif';
         const noteText = (p.note || '').trim() || `${colorName} · ${t.defaultPointLabel}`;
-        const lines = wrapLines(ctx, noteText, capW, cols === 1 ? 5 : 2);
+        const lines = wrapLines(ctx, noteText, capW, cols === 1 ? 5 : (cols === 3 ? 3 : 2));
         lines.forEach((line, li) => {
           ctx.fillText(line, capX, capY + (cols === 1 ? 38 : 28) + li * (cols === 1 ? 38 : 26));
         });

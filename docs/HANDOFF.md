@@ -1,6 +1,6 @@
 # pin-guide 接手紀錄
 
-> 最後更新：2026-12-25（`v001 · Beta` 首版上線收尾）
+> 最後更新：2026-12-26（`v003` 依 `docs/REVIEW.md` 完成 Top 3 與關鍵 Bug 修繕）
 
 ## 目標與使用情境
 - **目標**：解決「拍遠看不清字、拍近不知在哪裡」的遠距勘誤痛點，以及「拆完電箱／路由器線材裝不回去」的防呆需求。
@@ -13,7 +13,7 @@
 
 ## 檔案分工、資料保存、版本與快取機制
 - 核心檔案：`index.html`、`style.css`、`color-detect.js`（純 RGB→HSL 線色分類）、`storage.js`（IndexedDB＋`localStorage` 備援與 `schemaVersion`）、`card-engine.js`（高解析示範接線面板、3× 微距裁切、1080px PNG 排版輸出引擎）、`app.js`（主狀態機與 Touch Offset Loupe）、`locales.js`（18 語系全鍵覆蓋）。
-- 共用模組：`version.js`（`v001`）、`site.js`（SW 雙快取＋GoatCounter `/pin-guide/`）、`download.js`（`Ctrl/⌘+S`）、`versions.js`（歷史版本按需讀取）、`sw.js`（`browser`/`manual` 雙快取隔離）。
+- 共用模組：`version.js`（`v003`）、`site.js`（SW 雙快取＋GoatCounter `/pin-guide/`）、`download.js`（`Ctrl/⌘+S`）、`versions.js`（歷史版本按需讀取）、`sw.js`（`browser`/`manual` 雙快取隔離）。
 - 歷史隔離：`tools/history.mjs` 支援將 `DB_NAME` 重寫為 `archive:pin-guide:<version>:db`，嚴格隔離舊版與新版資料。
 
 ## 單檔離線版產生與驗收、授權和素材來源
@@ -39,8 +39,12 @@ node tools/publish.mjs
   - 註：`localStorage`／`IndexedDB` 已於首版完測；本機 4417 清單服務當下未啟動，開啟總覽時會自動顯示最新 `catalog.local` 登記。
 
 ## 已測項目與結果、實機待測項目
-- 自動化單元與規範驗證：`node --test tools/verify.mjs` **19/19 PASS**（含 18 語系、離線單檔、無重複 ID、無孤兒互動控件、RGB→HSL 線色辨識、SW 雙快取隔離、GoatCounter 隱私隔離、歷史隔離、預覽放行清單、目錄 18 語系名稱）。
-- 無頭瀏覽器（Edge Headless CDP）：`1280×800` 桌面與 `390×844` 手機無水平溢位、0 `console.error` / `pageerror` / 失敗請求、實測示範面板載入→3× 放大鏡→落釘 #4→切換逆序裝回勾選 (`1/4`)→輸出 1080px PNG 指令卡預覽→IndexedDB 重整還原→Help R042 連結→`offline.html` (`file://`)。
+- **`v003` 修繕摘要（依 `docs/REVIEW.md`）**：
+  - Top 1：行動觸控端 `#btnCamera` 接通系統原生相機 `#captureInput`（`capture="environment"`）；畫布點選既有圖釘新增 `> 6px` 拖曳防抖門檻，輕點僅選取捲動不改位不洗色；`#btnReplacePhoto`（已有圖釘時）、`#btnClearPins`、`#btnResetChecklist` 改採 4 秒兩段確認防誤觸（R099）。
+  - Top 2：移除放大鏡、圖釘清單與 1080px 輸出圖卡中的工程師百分比座標，3 欄輸出擴增備註行數至 3 行；圖釘清單所有按鈕與輸入框全面達標 `44×44px`（R100）；線色膠囊改為點擊展開 11 色一鍵速選小色盤。
+  - Top 3：`findPinNear()` 改用貼合圖釘半徑的動態碰撞半徑並新增雙指 Pinch-to-Zoom／縮放列（1×–4×）；手機版（`< 900px`）將工具列置於母圖下方底部拇指區；逆序裝回預設為階段 1（拔除 `1 → N`）且頂部 `#progressBadge` 同步反映當前階段進度。
+  - 其他：`#toast` 升級 `popover="manual"` Top Layer（R098）；首屏補上母子雙鏡指令卡迷你示意圖；桌機不支援直接分享／複製圖片時改為誠實提示已下載 PNG；補齊 18 語系新鍵並同步重建 `offline.html`。
+- 自動化單元與規範驗證：`node --test tools/verify.mjs` **19/19 PASS**；`stability-lint pin-guide` **0 error(s), 0 warn(s)**；`stability-smoke pin-guide` **5/5 gates PASS**。
 - **實機待測**：iPhone Safari / 主畫面獨立視窗頂端清晰度、Android Chrome 後鏡頭 WebRTC 與 `<input capture="environment">` 高解析拍攝、LINE 原生 Web Share 傳送 PNG、正式站線上 HTTPS 首頁實際載入與 GoatCounter 後台入帳確認。
 
 ## 已知限制與下一步

@@ -16,7 +16,7 @@ let count = 0; // kept for template compatibility guard in site.js canApplyUpdat
 const state = {
   lang: 'en',
   mode: 'mark',            // 'mark' | 'reassemble'
-  phase: 'restore',        // 'remove' | 'restore'
+  phase: 'remove',         // 'remove' | 'restore'
   title: '',
   zoom: 3,
   cardLayout: 'standard',  // 'standard' | 'reverse'
@@ -26,6 +26,7 @@ const state = {
   imageDataUrl: null,
   pins: [],
   selectedPinId: null,
+  openPalettePinId: null,
   undoStack: [],
   cameraStream: null,
   facingMode: 'environment',
@@ -33,7 +34,11 @@ const state = {
   exportUrl: null,
   toastTimer: null,
   drag: null,
-  stageMetrics: { drawX: 0, drawY: 0, drawW: 1, drawH: 1 }
+  stageZoom: 1,
+  stagePanX: 0,
+  stagePanY: 0,
+  confirmTimers: {},
+  stageMetrics: { drawX: 0, drawY: 0, drawW: 1, drawH: 1, availW: 1, availH: 1, pinRadius: 16 }
 };
 
 function t() {
@@ -45,8 +50,20 @@ function showToast(text) {
   if (!el) return;
   el.textContent = text;
   el.hidden = false;
+  if (typeof el.showPopover === 'function') {
+    try {
+      if (!el.matches(':popover-open')) el.showPopover();
+    } catch { /* ignore if popover unsupported */ }
+  }
   clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => { el.hidden = true; }, 1900);
+  state.toastTimer = setTimeout(() => {
+    if (typeof el.hidePopover === 'function') {
+      try {
+        if (el.matches(':popover-open')) el.hidePopover();
+      } catch { /* ignore */ }
+    }
+    el.hidden = true;
+  }, 2100);
 }
 
 function resolveInitialLang() {
@@ -111,6 +128,12 @@ function applyLanguage(code, persist = false) {
     const el = document.getElementById(id);
     if (el) el.setAttribute('aria-label', t().close);
   }
+  const zoomInBtn = document.getElementById('btnZoomIn');
+  if (zoomInBtn) zoomInBtn.setAttribute('aria-label', t().zoomIn);
+  const zoomOutBtn = document.getElementById('btnZoomOut');
+  if (zoomOutBtn) zoomOutBtn.setAttribute('aria-label', t().zoomOut);
+  const zoomResetBtn = document.getElementById('btnZoomReset');
+  if (zoomResetBtn) zoomResetBtn.setAttribute('aria-label', t().zoomReset);
   const titleInput = document.getElementById('cardTitleInput');
   if (titleInput && !state.title) titleInput.placeholder = t().cardDefaultTitle;
 
@@ -157,7 +180,7 @@ function renderProgress() {
   const restored = state.pins.filter(p => p.restored).length;
   const removed = state.pins.filter(p => p.removed).length;
   const badge = document.getElementById('progressBadge');
-  if (badge) badge.textContent = `${restored}/${total}`;
+  if (badge) badge.textContent = state.phase === 'remove' ? `${removed}/${total}` : `${restored}/${total}`;
   const fill = document.getElementById('progressFill');
   const summary = document.getElementById('progressSummary');
   if (state.phase === 'remove') {
@@ -169,6 +192,28 @@ function renderProgress() {
   }
 }
 
+function setStageZoom(nextZoom, focalLx = null, focalLy = null) {
+  const clamped = Math.max(1, Math.min(4, Math.round(nextZoom * 100) / 100));
+  if (clamped === 1) {
+    state.stageZoom = 1;
+    state.stagePanX = 0;
+    state.stagePanY = 0;
+    renderStage();
+    return;
+  }
+  const prevZoom = state.stageZoom;
+  const { availW, availH } = state.stageMetrics;
+  if (focalLx !== null && focalLy !== null && availW > 1 && availH > 1) {
+    const cx = focalLx - availW / 2;
+    const cy = focalLy - availH / 2;
+    const ratio = clamped / prevZoom;
+    state.stagePanX = cx - (cx - state.stagePanX) * ratio;
+    state.stagePanY = cy - (cy - state.stagePanY) * ratio;
+  }
+  state.stageZoom = clamped;
+  renderStage();
+}
+
 function renderStage() {
   const canvas = document.getElementById('stageCanvas');
   if (!canvas || !state.masterCanvas) return;
@@ -176,32 +221,41 @@ function renderStage() {
   const availW = Math.max(260, wrap.clientWidth || 640);
   const aspect = state.masterCanvas.height / state.masterCanvas.width;
   const maxH = Math.max(240, Math.round(window.innerHeight * 0.62));
-  let drawW = availW;
-  let drawH = Math.round(drawW * aspect);
-  if (drawH > maxH) {
-    drawH = maxH;
-    drawW = Math.round(drawH / aspect);
+  let baseW = availW;
+  let baseH = Math.round(baseW * aspect);
+  if (baseH > maxH) {
+    baseH = maxH;
+    baseW = Math.round(baseH / aspect);
   }
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.round(availW * dpr);
-  canvas.height = Math.round(drawH * dpr);
+  canvas.height = Math.round(baseH * dpr);
   canvas.style.width = `${availW}px`;
-  canvas.style.height = `${drawH}px`;
+  canvas.style.height = `${baseH}px`;
+
+  const zoom = Math.max(1, Math.min(4, state.stageZoom || 1));
+  const drawW = baseW * zoom;
+  const drawH = baseH * zoom;
+  const maxPanX = Math.max(0, (drawW - availW) / 2);
+  const maxPanY = Math.max(0, (drawH - baseH) / 2);
+  state.stagePanX = Math.max(-maxPanX, Math.min(maxPanX, state.stagePanX));
+  state.stagePanY = Math.max(-maxPanY, Math.min(maxPanY, state.stagePanY));
+
+  const drawX = (availW - drawW) / 2 + state.stagePanX;
+  const drawY = (baseH - drawH) / 2 + state.stagePanY;
 
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#202623';
-  ctx.fillRect(0, 0, availW, drawH);
+  ctx.fillRect(0, 0, availW, baseH);
 
-  const drawX = Math.round((availW - drawW) / 2);
-  const drawY = 0;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(state.masterCanvas, drawX, drawY, drawW, drawH);
 
-  state.stageMetrics = { drawX, drawY, drawW, drawH };
+  const pinRadius = Math.max(14, Math.min(20, Math.round(baseW / 32)));
+  state.stageMetrics = { drawX, drawY, drawW, drawH, availW, availH: baseH, pinRadius };
 
-  const pinRadius = Math.max(14, Math.min(20, Math.round(drawW / 32)));
   for (const p of state.pins) {
     const px = drawX + p.x * drawW;
     const py = drawY + p.y * drawH;
@@ -209,7 +263,17 @@ function renderStage() {
   }
 
   const hint = document.getElementById('stageHint');
-  if (hint) hint.hidden = state.pins.length >= 2 || Boolean(state.drag);
+  if (hint) hint.hidden = state.pins.length >= 2 || Boolean(state.drag) || zoom > 1;
+
+  const zoomOutBtn = document.getElementById('btnZoomOut');
+  const zoomInBtn = document.getElementById('btnZoomIn');
+  const zoomResetBtn = document.getElementById('btnZoomReset');
+  if (zoomOutBtn) zoomOutBtn.disabled = zoom <= 1;
+  if (zoomInBtn) zoomInBtn.disabled = zoom >= 4;
+  if (zoomResetBtn) {
+    zoomResetBtn.textContent = zoom === 1 ? '1×' : `${zoom.toFixed(1).replace(/\.0$/, '')}×`;
+    zoomResetBtn.disabled = zoom === 1;
+  }
 }
 
 function renderPinList() {
@@ -224,6 +288,7 @@ function renderPinList() {
   for (const p of state.pins) {
     const li = document.createElement('li');
     li.className = 'pin-item' + (p.id === state.selectedPinId ? ' selected' : '');
+    li.dataset.pinId = p.id;
 
     const row = document.createElement('div');
     row.className = 'pin-row';
@@ -242,6 +307,7 @@ function renderPinList() {
     const colorBtn = document.createElement('button');
     colorBtn.type = 'button';
     colorBtn.className = 'color-chip-btn';
+    colorBtn.setAttribute('aria-expanded', String(state.openPalettePinId === p.id));
     const dot = document.createElement('span');
     dot.className = 'swatch-dot';
     dot.style.background = p.colorHex;
@@ -250,21 +316,11 @@ function renderPinList() {
     colorBtn.append(dot, cname);
     colorBtn.title = t().tapToCycleColor;
     colorBtn.onclick = () => {
-      pushUndoSnapshot();
-      const nextId = nextWireColorId(p.colorId);
-      const sw = getWireSwatch(nextId);
-      p.colorId = sw.id;
-      p.colorHex = sw.hex;
-      persistState();
+      state.selectedPinId = p.id;
+      state.openPalettePinId = state.openPalettePinId === p.id ? null : p.id;
       renderStage();
       renderPinList();
-      renderChecklist();
     };
-
-    const coord = document.createElement('span');
-    coord.className = 'pin-coord';
-    coord.dir = 'ltr';
-    coord.textContent = `${Math.round(p.x * 100)}%,${Math.round(p.y * 100)}%`;
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
@@ -275,13 +331,48 @@ function renderPinList() {
       pushUndoSnapshot();
       state.pins = state.pins.filter(item => item.id !== p.id);
       if (state.selectedPinId === p.id) state.selectedPinId = null;
+      if (state.openPalettePinId === p.id) state.openPalettePinId = null;
       renumberPins();
       persistState();
       renderAll();
       showToast(t().pinDeletedToast);
     };
 
-    row.append(numBtn, colorBtn, coord, delBtn);
+    row.append(numBtn, colorBtn, delBtn);
+    li.append(row);
+
+    if (state.openPalettePinId === p.id) {
+      const palette = document.createElement('div');
+      palette.className = 'color-palette';
+      palette.setAttribute('role', 'group');
+      palette.setAttribute('aria-label', t().tapToCycleColor);
+      for (const sw of WIRE_COLORS) {
+        const opt = document.createElement('button');
+        opt.type = 'button';
+        opt.className = 'color-swatch-opt' + (p.colorId === sw.id ? ' active' : '');
+        const colorName = t()['color_' + sw.id] || sw.id;
+        opt.setAttribute('aria-label', colorName);
+        opt.title = colorName;
+        const sdot = document.createElement('span');
+        sdot.className = 'swatch-dot';
+        sdot.style.background = sw.hex;
+        opt.append(sdot);
+        opt.onclick = () => {
+          if (p.colorId !== sw.id) {
+            pushUndoSnapshot();
+            p.colorId = sw.id;
+            p.colorHex = sw.hex;
+            persistState();
+          }
+          state.openPalettePinId = null;
+          renderStage();
+          renderPinList();
+          renderChecklist();
+        };
+        palette.append(opt);
+      }
+      li.append(palette);
+    }
 
     const input = document.createElement('input');
     input.type = 'text';
@@ -301,7 +392,7 @@ function renderPinList() {
       persistState();
     };
 
-    li.append(row, input);
+    li.append(input);
     list.append(li);
   }
 }
@@ -445,6 +536,10 @@ function setMasterCanvas(canvas, { blob = null, dataUrl = null, isSample = false
   state.isSample = isSample;
   state.pins = pins;
   state.selectedPinId = pins[0]?.id || null;
+  state.openPalettePinId = null;
+  state.stageZoom = 1;
+  state.stagePanX = 0;
+  state.stagePanY = 0;
   state.undoStack = [];
   state.mode = 'mark';
   persistState();
@@ -510,8 +605,8 @@ function pointerToNormalized(ev) {
 }
 
 function findPinNear(lx, ly) {
-  const { drawX, drawY, drawW, drawH } = state.stageMetrics;
-  const hitR = 26;
+  const { drawX, drawY, drawW, drawH, pinRadius } = state.stageMetrics;
+  const hitR = Math.max(14, Math.min(22, (pinRadius || 16) + 2));
   for (let i = state.pins.length - 1; i >= 0; i--) {
     const p = state.pins[i];
     const px = drawX + p.x * drawW;
@@ -542,7 +637,6 @@ function updateLoupe(lx, ly, nx, ny) {
   const det = detectColorAt(nx, ny);
   document.getElementById('loupeSwatch').style.background = det.hex;
   document.getElementById('loupeColor').textContent = t()['color_' + det.id] || det.id;
-  document.getElementById('loupeCoord').textContent = `${Math.round(nx * 100)}%, ${Math.round(ny * 100)}%`;
 
   // Anti-thumb offset: float ABOVE pointer; flip BELOW if too close to top edge.
   const wrapW = wrap.clientWidth || 320;
@@ -562,31 +656,86 @@ function hideLoupe() {
 
 function wireCanvasInteractions() {
   const canvas = document.getElementById('stageCanvas');
+  const activePointers = new Map();
+  let pinch = null;
+
+  const getPinchMetrics = () => {
+    const pts = [...activePointers.values()];
+    if (pts.length < 2) return null;
+    const dx = pts[1].lx - pts[0].lx;
+    const dy = pts[1].ly - pts[0].ly;
+    return {
+      dist: Math.max(10, Math.hypot(dx, dy)),
+      midX: (pts[0].lx + pts[1].lx) / 2,
+      midY: (pts[0].ly + pts[1].ly) / 2
+    };
+  };
+
   canvas.addEventListener('pointerdown', ev => {
     if (!state.masterCanvas || (ev.button !== 0 && ev.pointerType === 'mouse')) return;
     canvas.setPointerCapture(ev.pointerId);
     const pt = pointerToNormalized(ev);
+    activePointers.set(ev.pointerId, { lx: pt.lx, ly: pt.ly });
+
+    // Enter two-finger pinch-to-zoom & pan mode
+    if (activePointers.size >= 2) {
+      state.drag = null;
+      hideLoupe();
+      const m = getPinchMetrics();
+      pinch = {
+        startDist: m.dist,
+        startZoom: state.stageZoom,
+        lastMidX: m.midX,
+        lastMidY: m.midY
+      };
+      renderStage();
+      return;
+    }
+
     const hit = findPinNear(pt.lx, pt.ly);
     state.drag = {
       pointerId: ev.pointerId,
       targetPinId: hit ? hit.id : null,
+      startLx: pt.lx,
+      startLy: pt.ly,
       startNx: pt.nx,
       startNy: pt.ny,
       moved: false,
       snapshotTaken: false
     };
-    if (hit) state.selectedPinId = hit.id;
-    updateLoupe(pt.lx, pt.ly, pt.nx, pt.ny);
+    if (hit) {
+      state.selectedPinId = hit.id;
+    } else {
+      updateLoupe(pt.lx, pt.ly, pt.nx, pt.ny);
+    }
     renderStage();
   });
 
   canvas.addEventListener('pointermove', ev => {
-    if (!state.drag || state.drag.pointerId !== ev.pointerId) return;
+    if (!state.masterCanvas) return;
     const pt = pointerToNormalized(ev);
-    if (Math.hypot(pt.nx - state.drag.startNx, pt.ny - state.drag.startNy) > 0.008) {
+    if (activePointers.has(ev.pointerId)) {
+      activePointers.set(ev.pointerId, { lx: pt.lx, ly: pt.ly });
+    }
+    if (pinch && activePointers.size >= 2) {
+      const m = getPinchMetrics();
+      const nextZoom = pinch.startZoom * (m.dist / pinch.startDist);
+      state.stagePanX += m.midX - pinch.lastMidX;
+      state.stagePanY += m.midY - pinch.lastMidY;
+      pinch.lastMidX = m.midX;
+      pinch.lastMidY = m.midY;
+      setStageZoom(nextZoom, m.midX, m.midY);
+      return;
+    }
+
+    if (!state.drag || state.drag.pointerId !== ev.pointerId) return;
+    const distPx = Math.hypot(pt.lx - state.drag.startLx, pt.ly - state.drag.startLy);
+    if (distPx > 6) {
       state.drag.moved = true;
     }
     if (state.drag.targetPinId) {
+      // Strictly ignore micro-jitter (< 6px) when tapping an existing pin so manual color/position stay intact.
+      if (!state.drag.moved) return;
       const pin = state.pins.find(p => p.id === state.drag.targetPinId);
       if (pin) {
         if (!state.drag.snapshotTaken) {
@@ -608,6 +757,11 @@ function wireCanvasInteractions() {
   });
 
   const finishDrag = ev => {
+    activePointers.delete(ev.pointerId);
+    if (pinch) {
+      if (activePointers.size < 2) pinch = null;
+      return;
+    }
     if (!state.drag || state.drag.pointerId !== ev.pointerId) return;
     const drag = state.drag;
     state.drag = null;
@@ -615,10 +769,16 @@ function wireCanvasInteractions() {
     hideLoupe();
 
     if (drag.targetPinId) {
-      persistState();
+      if (drag.moved) {
+        persistState();
+        renderChecklist();
+      }
       renderStage();
       renderPinList();
-      renderChecklist();
+      if (!drag.moved) {
+        const item = document.querySelector(`.pin-item[data-pin-id="${CSS.escape(drag.targetPinId)}"]`);
+        item?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
       return;
     }
 
@@ -640,6 +800,7 @@ function wireCanvasInteractions() {
       restoredAt: null
     });
     state.selectedPinId = id;
+    state.openPalettePinId = null;
     persistState();
     renderAll();
     const colorName = t()['color_' + det.id] || det.id;
@@ -647,11 +808,22 @@ function wireCanvasInteractions() {
   };
 
   canvas.addEventListener('pointerup', finishDrag);
-  canvas.addEventListener('pointercancel', () => {
+  canvas.addEventListener('pointercancel', ev => {
+    activePointers.delete(ev.pointerId);
+    if (activePointers.size < 2) pinch = null;
     state.drag = null;
     hideLoupe();
     renderStage();
   });
+
+  canvas.addEventListener('wheel', ev => {
+    if (!state.masterCanvas) return;
+    if (!ev.ctrlKey && !ev.metaKey && state.stageZoom === 1) return;
+    ev.preventDefault();
+    const pt = pointerToNormalized(ev);
+    const factor = ev.deltaY < 0 ? 1.25 : 0.8;
+    setStageZoom(state.stageZoom * factor, pt.lx, pt.ly);
+  }, { passive: false });
 
   // Drag & drop photo onto stage or empty state
   const onDrop = ev => {
@@ -728,7 +900,7 @@ async function refreshExportPreview() {
   }
 }
 
-function downloadExportBlob() {
+function downloadExportBlob(toastMessage = null) {
   if (!state.exportUrl && !document.getElementById('exportPreviewImg').src) return;
   const now = new Date();
   const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
@@ -738,7 +910,7 @@ function downloadExportBlob() {
   document.body.append(a);
   a.click();
   a.remove();
-  showToast(t().downloadedToast);
+  showToast(toastMessage || t().downloadedToast);
 }
 
 async function openExportDialog() {
@@ -782,9 +954,49 @@ function wireControls() {
     renderAll();
   };
 
-  document.getElementById('btnCamera').onclick = openCameraDialog;
+  const resetConfirm = (btn, normalKey) => {
+    if (!btn) return;
+    clearTimeout(state.confirmTimers[btn.id]);
+    delete state.confirmTimers[btn.id];
+    btn.dataset.armed = '';
+    btn.classList.remove('danger-confirm');
+    btn.textContent = t()[normalKey];
+  };
+
+  const runWithConfirm = (btn, needsConfirm, confirmKey, normalKey, action) => {
+    if (!needsConfirm) {
+      resetConfirm(btn, normalKey);
+      action();
+      return;
+    }
+    if (btn.dataset.armed === '1') {
+      resetConfirm(btn, normalKey);
+      action();
+      return;
+    }
+    btn.dataset.armed = '1';
+    btn.classList.add('danger-confirm');
+    btn.textContent = t()[confirmKey];
+    showToast(t()[confirmKey]);
+    clearTimeout(state.confirmTimers[btn.id]);
+    state.confirmTimers[btn.id] = setTimeout(() => resetConfirm(btn, normalKey), 4000);
+  };
+
+  document.getElementById('btnCamera').onclick = () => {
+    // On mobile touch devices, invoke native rear camera (<input capture="environment">) for full-res autofocus & flash.
+    const isCoarseTouch = window.matchMedia?.('(pointer: coarse)').matches;
+    if (isCoarseTouch) {
+      document.getElementById('captureInput').click();
+    } else {
+      openCameraDialog();
+    }
+  };
   document.getElementById('btnCaptureFile').onclick = () => document.getElementById('fileInput').click();
   document.getElementById('btnLoadSample').onclick = loadSamplePanel;
+
+  document.getElementById('btnZoomIn').onclick = () => setStageZoom(state.stageZoom + 0.5);
+  document.getElementById('btnZoomOut').onclick = () => setStageZoom(state.stageZoom - 0.5);
+  document.getElementById('btnZoomReset').onclick = () => setStageZoom(1);
 
   document.getElementById('fileInput').addEventListener('change', ev => {
     const file = ev.target.files?.[0];
@@ -798,12 +1010,16 @@ function wireControls() {
   });
 
   document.getElementById('btnReplacePhoto').onclick = () => {
-    document.getElementById('fileInput').click();
+    const btn = document.getElementById('btnReplacePhoto');
+    runWithConfirm(btn, state.pins.length > 0, 'confirmReplacePhoto', 'replacePhoto', () => {
+      document.getElementById('fileInput').click();
+    });
   };
 
   document.getElementById('btnUndo').onclick = () => {
     if (!state.undoStack.length) return;
     state.pins = state.undoStack.pop();
+    state.openPalettePinId = null;
     renumberPins();
     persistState();
     renderAll();
@@ -812,12 +1028,16 @@ function wireControls() {
 
   document.getElementById('btnClearPins').onclick = () => {
     if (!state.pins.length) return;
-    pushUndoSnapshot();
-    state.pins = [];
-    state.selectedPinId = null;
-    persistState();
-    renderAll();
-    showToast(t().clearedToast);
+    const btn = document.getElementById('btnClearPins');
+    runWithConfirm(btn, true, 'confirmClearPins', 'clearPins', () => {
+      pushUndoSnapshot();
+      state.pins = [];
+      state.selectedPinId = null;
+      state.openPalettePinId = null;
+      persistState();
+      renderAll();
+      showToast(t().clearedToast);
+    });
   };
 
   document.getElementById('btnExportCard').onclick = openExportDialog;
@@ -833,17 +1053,21 @@ function wireControls() {
   };
   document.getElementById('btnResetChecklist').onclick = () => {
     if (!state.pins.length) return;
-    pushUndoSnapshot();
-    for (const p of state.pins) {
-      p.removed = false;
-      p.removedOrder = null;
-      p.restored = false;
-      p.removedAt = null;
-      p.restoredAt = null;
-    }
-    persistState();
-    renderAll();
-    showToast(t().checklistResetToast);
+    const hasChecks = state.pins.some(p => p.removed || p.restored);
+    const btn = document.getElementById('btnResetChecklist');
+    runWithConfirm(btn, hasChecks, 'confirmResetChecklist', 'resetChecklist', () => {
+      pushUndoSnapshot();
+      for (const p of state.pins) {
+        p.removed = false;
+        p.removedOrder = null;
+        p.restored = false;
+        p.removedAt = null;
+        p.restoredAt = null;
+      }
+      persistState();
+      renderAll();
+      showToast(t().checklistResetToast);
+    });
   };
 
   // Camera modal
@@ -888,7 +1112,7 @@ function wireControls() {
   document.getElementById('btnDownloadCard').onclick = downloadExportBlob;
   document.getElementById('btnShareCard').onclick = async () => {
     if (!state.exportBlob) {
-      downloadExportBlob();
+      downloadExportBlob(t().shareFallbackToast);
       return;
     }
     const file = new File([state.exportBlob], `pin-guide-${RELEASE}.png`, { type: 'image/png' });
@@ -897,22 +1121,22 @@ function wireControls() {
         await navigator.share({ title: state.title || t().cardDefaultTitle, files: [file] });
         showToast(t().sharedToast);
       } catch (err) {
-        if (err?.name !== 'AbortError') downloadExportBlob();
+        if (err?.name !== 'AbortError') downloadExportBlob(t().shareFallbackToast);
       }
       return;
     }
-    downloadExportBlob();
+    downloadExportBlob(t().shareFallbackToast);
   };
   document.getElementById('btnCopyCard').onclick = async () => {
     if (!state.exportBlob || !navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
-      downloadExportBlob();
+      downloadExportBlob(t().copyFallbackToast);
       return;
     }
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': state.exportBlob })]);
       showToast(t().copiedToast);
     } catch {
-      downloadExportBlob();
+      downloadExportBlob(t().copyFallbackToast);
     }
   };
 

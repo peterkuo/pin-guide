@@ -2091,4 +2091,63 @@ function detectLanguage(preferences, language) {
 
 ;(() => { const _fb = {"en":"Report issue / suggestion / wish","zh-TW":"回報問題／建議／敲碗","zh-CN":"反馈问题／建议／许愿","ja":"不具合報告・ご提案・リクエスト","ko":"문제 신고 / 제안 / 새 앱 요청","es":"Reportar problema / sugerencia / idea","pt":"Relatar problema / sugestão / ideia","fr":"Signaler un bug / suggestion / idée","de":"Problem melden / Vorschlag / Wunsch","it":"Segnala problema / suggerimento / idea","ru":"Сообщить о проблеме / идея / пожелание","tr":"Sorun bildir / öneri / yeni uygulama isteği","ar":"الإبلاغ عن مشكلة / اقتراح / أمنية","hi":"समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध","bn":"সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ","id":"Laporkan masalah / saran / ide aplikasi","vi":"Báo lỗi / góp ý / đề xuất ứng dụng","th":"แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่"}; for (const [k, v] of Object.entries(messages)) { if (v && typeof v === 'object' && !v.feedback) v.feedback = _fb[k] || _fb.en || 'Report issue / suggestion / wish'; } })();
 
+;(() => {
+  const _extra = {
+    confirmReplacePhoto: {
+      "en": "Tap again to change photo",
+      "zh-TW": "再點一次更換母圖",
+      "zh-CN": "再点一次更换母图",
+      "ja": "もう一度押して写真変更"
+    },
+    confirmClearPins: {
+      "en": "Tap again to clear pins",
+      "zh-TW": "再點一次清空圖釘",
+      "zh-CN": "再点一次清空图钉",
+      "ja": "もう一度押して全消去"
+    },
+    confirmResetChecklist: {
+      "en": "Tap again to reset checks",
+      "zh-TW": "再點一次重設勾選",
+      "zh-CN": "再点一次重置勾选",
+      "ja": "もう一度押して解除"
+    },
+    shareFallbackToast: {
+      "en": "Direct share unavailable here — PNG downloaded instead",
+      "zh-TW": "此環境不支援直接分享，已改為下載 PNG",
+      "zh-CN": "当前环境不支持直接分享，已改为下载 PNG",
+      "ja": "直接共有に非対応のためPNGを保存しました"
+    },
+    copyFallbackToast: {
+      "en": "Image copy unavailable here — PNG downloaded instead",
+      "zh-TW": "此環境不支援複製圖片，已改為下載 PNG",
+      "zh-CN": "当前环境不支持复制图片，已改为下载 PNG",
+      "ja": "画像コピーに非対応のためPNGを保存しました"
+    },
+    zoomIn: {
+      "en": "Zoom in",
+      "zh-TW": "放大母圖",
+      "zh-CN": "放大母图",
+      "ja": "拡大"
+    },
+    zoomOut: {
+      "en": "Zoom out",
+      "zh-TW": "縮小母圖",
+      "zh-CN": "缩小母图",
+      "ja": "縮小"
+    },
+    zoomReset: {
+      "en": "Reset zoom",
+      "zh-TW": "重設縮放",
+      "zh-CN": "重置缩放",
+      "ja": "倍率リセット"
+    }
+  };
+  for (const [lang, pack] of Object.entries(messages)) {
+    if (!pack || typeof pack !== 'object') continue;
+    for (const [key, map] of Object.entries(_extra)) {
+      if (!pack[key]) pack[key] = map[lang] || map.en;
+    }
+  }
+})();
+
 if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };

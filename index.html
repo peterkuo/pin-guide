@@ -36,7 +36,7 @@
     <header class="topbar">
       <div class="brand">
         <strong id="appTitle" data-text="appName">PinGuide</strong>
-        <small id="version" class="version-line" dir="ltr">v001 by TaiOne</small>
+        <small id="version" class="version-line" dir="ltr">v003 by TaiOne</small>
       </div>
       <div class="topbar-actions">
         <select id="language" aria-label="Language"></select>
@@ -55,13 +55,28 @@
     <section id="emptyState" class="empty-state" aria-label="Start workspace">
       <div class="empty-card">
         <div class="empty-glyph" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="56" height="56" fill="none">
-            <rect x="6" y="10" width="36" height="36" rx="7" stroke="currentColor" stroke-width="3"/>
-            <circle cx="22" cy="26" r="6" fill="#c84630"/>
-            <path d="M27 31 L36 39" stroke="#c84630" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="43" cy="43" r="14" fill="#fffdf8" stroke="currentColor" stroke-width="3"/>
-            <path d="M36 43h14M43 36v14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="43" cy="43" r="2.8" fill="#c84630"/>
+          <svg viewBox="0 0 180 124" width="168" height="116" fill="none">
+            <rect x="4" y="4" width="172" height="116" rx="12" fill="#f4f1ea" stroke="#dcd8cc" stroke-width="2"/>
+            <rect x="4" y="4" width="172" height="7" rx="3" fill="#2f5c4a"/>
+            <rect x="14" y="18" width="152" height="48" rx="6" fill="#2a312d"/>
+            <rect x="24" y="30" width="24" height="24" rx="3" fill="#2b6fc2"/>
+            <rect x="56" y="30" width="24" height="24" rx="3" fill="#e0b322"/>
+            <rect x="88" y="30" width="24" height="24" rx="3" fill="#2f8c57"/>
+            <rect x="124" y="30" width="32" height="24" rx="3" fill="#d14338"/>
+            <circle cx="36" cy="42" r="8" fill="#c84630" stroke="#fffdf8" stroke-width="2"/>
+            <text x="36" y="45" text-anchor="middle" fill="#fffdf8" font-size="9" font-weight="800" font-family="system-ui,sans-serif">1</text>
+            <circle cx="140" cy="42" r="8" fill="#c84630" stroke="#fffdf8" stroke-width="2"/>
+            <text x="140" y="45" text-anchor="middle" fill="#fffdf8" font-size="9" font-weight="800" font-family="system-ui,sans-serif">2</text>
+            <rect x="14" y="74" width="72" height="38" rx="6" fill="#fffdf8" stroke="#dcd8cc" stroke-width="1.5"/>
+            <rect x="18" y="78" width="28" height="30" rx="4" fill="#2b6fc2"/>
+            <path d="M26 93h12M32 87v12" stroke="#fffdf8" stroke-width="1.5" stroke-linecap="round"/>
+            <rect x="51" y="83" width="28" height="5" rx="2.5" fill="#262e29"/>
+            <rect x="51" y="93" width="22" height="4" rx="2" fill="#8b948e"/>
+            <rect x="94" y="74" width="72" height="38" rx="6" fill="#fffdf8" stroke="#dcd8cc" stroke-width="1.5"/>
+            <rect x="98" y="78" width="28" height="30" rx="4" fill="#d14338"/>
+            <path d="M106 93h12M112 87v12" stroke="#fffdf8" stroke-width="1.5" stroke-linecap="round"/>
+            <rect x="131" y="83" width="28" height="5" rx="2.5" fill="#262e29"/>
+            <rect x="131" y="93" width="20" height="4" rx="2" fill="#8b948e"/>
           </svg>
         </div>
         <h1 data-text="heroTitle">One overview photo, sharp macro pins.</h1>
@@ -92,12 +107,16 @@
         </div>
         <div id="stageWrap" class="stage-wrap">
           <canvas id="stageCanvas" aria-label="Overview photo canvas"></canvas>
+          <div id="stageZoomBar" class="stage-zoom-bar" role="group" aria-label="Canvas zoom">
+            <button id="btnZoomOut" type="button" class="zoom-btn" aria-label="Zoom out">−</button>
+            <button id="btnZoomReset" type="button" class="zoom-btn zoom-level" dir="ltr" aria-label="Reset zoom">1×</button>
+            <button id="btnZoomIn" type="button" class="zoom-btn" aria-label="Zoom in">+</button>
+          </div>
           <div id="loupe" class="loupe" hidden aria-hidden="true">
             <canvas id="loupeCanvas" width="136" height="136"></canvas>
             <div class="loupe-pill">
               <span id="loupeSwatch" class="swatch-dot"></span>
               <span id="loupeColor">Gray</span>
-              <span id="loupeCoord" dir="ltr">50%, 50%</span>
             </div>
           </div>
           <div id="stageHint" class="stage-hint" data-text="tapToPin">Tap or hold &amp; drag to aim with 3× loupe</div>
@@ -231,6 +250,6 @@
     </footer>
   </dialog>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
